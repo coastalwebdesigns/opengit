@@ -235,7 +235,7 @@ export default function Files(props: { visible: boolean }) {
                       if (row.type === "directory") toggle(row.fullPath)
                     }}
                   >
-                    <Selection active={row.fullPath === highlighted()} inset={0} paddingRight={1}>
+                    <Selection active={row.fullPath === highlighted()} paddingLeft={0} paddingRight={1}>
                       <box flexDirection="row" flexGrow={1} minWidth={0}>
                         <text fg={faded()} wrapMode="none" flexShrink={0}>
                           {treePrefix(row, collapsed())}

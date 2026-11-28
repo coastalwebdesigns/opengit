@@ -6,7 +6,7 @@ import { createStore } from "solid-js/store"
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid"
 import * as fuzzysort from "fuzzysort"
 import { isDeepEqual } from "remeda"
-import { DialogBody, DialogFooter, useDialog, type DialogContext } from "./dialog"
+import { DIALOG_INSET, DialogBody, DialogFooter, useDialog, type DialogContext } from "./dialog"
 import { Selection } from "./selection"
 import { useKeybind } from "@context/keybind"
 import { Keybind } from "@util/keybind"
@@ -59,7 +59,6 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
   const [store, setStore] = createStore({
     selected: 0,
     filter: "",
-    input: "keyboard" as "keyboard" | "mouse",
   })
 
   createEffect(
@@ -95,11 +94,6 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
       .map((x) => x.obj)
 
     return result
-  })
-
-  createEffect(() => {
-    filtered()
-    setStore("input", "keyboard")
   })
 
   const flatten = createMemo(() => props.flat && store.filter.length > 0)
@@ -185,8 +179,6 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
 
   const keybind = useKeybind()
   useKeyboard((evt) => {
-    setStore("input", "keyboard")
-
     if (evt.name === "up" || (evt.ctrl && evt.name === "p")) move(-1)
     if (evt.name === "down" || (evt.ctrl && evt.name === "n")) move(1)
     if (evt.name === "pageup") move(-10)
@@ -224,7 +216,7 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
 
   return (
     <DialogBody>
-      <box paddingLeft={4} paddingRight={4}>
+      <box paddingLeft={DIALOG_INSET} paddingRight={DIALOG_INSET}>
         <box flexDirection="row" justifyContent="space-between">
           <text fg={theme.text} attributes={TextAttributes.BOLD}>
             {props.title}
@@ -261,14 +253,13 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
       <Show
         when={grouped().length > 0}
         fallback={
-          <box paddingLeft={4} paddingRight={4} paddingTop={1}>
+          <box paddingLeft={DIALOG_INSET} paddingRight={DIALOG_INSET} paddingTop={1}>
             <text fg={theme.textMuted}>{store.filter ? "No results found" : (props.empty ?? "No results found")}</text>
           </box>
         }
       >
+        {/* Rows run edge to edge; Selection keeps the first cell for the bar. */}
         <scrollbox
-          paddingLeft={1}
-          paddingRight={1}
           scrollbarOptions={{ visible: false }}
           ref={(r: ScrollBoxRenderable) => (scroll = r)}
           maxHeight={height()}
@@ -277,7 +268,7 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
             {([category, options], index) => (
               <>
                 <Show when={category}>
-                  <box paddingTop={index() > 0 ? 1 : 0} paddingLeft={3}>
+                  <box paddingTop={index() > 0 ? 1 : 0} paddingLeft={DIALOG_INSET}>
                     <Show
                       when={options[0]?.categoryView}
                       fallback={
@@ -299,18 +290,15 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
                         id={JSON.stringify(option.value)}
                         flexDirection="row"
                         position="relative"
+                        // Only real mouse movement selects, so rows scrolling under a still cursor don't steal the selection.
                         onMouseMove={() => {
-                          setStore("input", "mouse")
+                          const index = flat().findIndex((x) => isDeepEqual(x.value, option.value))
+                          if (index === -1 || index === store.selected) return
+                          moveTo(index)
                         }}
                         onMouseUp={() => {
                           option.onSelect?.(dialog)
                           props.onSelect?.(option)
-                        }}
-                        onMouseOver={() => {
-                          if (store.input !== "mouse") return
-                          const index = flat().findIndex((x) => isDeepEqual(x.value, option.value))
-                          if (index === -1) return
-                          moveTo(index)
                         }}
                         onMouseDown={() => {
                           const index = flat().findIndex((x) => isDeepEqual(x.value, option.value))
@@ -319,15 +307,21 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
                         }}
                       >
                         <Show when={!current() && option.margin}>
-                          <box position="absolute" left={1} flexShrink={0}>
+                          <box position="absolute" left={DIALOG_INSET - 2} flexShrink={0}>
                             {option.margin}
                           </box>
                         </Show>
-                        <Selection active={active()} background={option.bg} inset={current() || option.gutter ? 0 : 2}>
+                        {/* A marker or gutter takes its cell plus the gap out of the padding, so titles line up. */}
+                        <Selection
+                          active={active()}
+                          background={option.bg}
+                          paddingLeft={current() || option.gutter ? DIALOG_INSET - 3 : DIALOG_INSET - 1}
+                        >
                           <Option
                             title={option.title}
                             footer={flatten() ? (option.category ?? option.footer) : option.footer}
                             description={option.description !== category ? option.description : undefined}
+                            active={active()}
                             current={current()}
                             gutter={option.gutter}
                           />
@@ -378,34 +372,33 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
 function Option(props: {
   title: string
   description?: string
+  active: boolean
   current?: boolean
   footer?: JSX.Element | string
   gutter?: JSX.Element
-  onMouseOver?: () => void
 }) {
   const { theme } = useTheme()
+  const secondary = () => (props.active ? theme.selectionMuted : theme.textMuted)
 
   return (
     <>
       <Show when={props.current}>
-        <text flexShrink={0} fg={theme.secondary} marginRight={0}>
-          ●
+        <text flexShrink={0} fg={theme.primary}>
+          ▪
         </text>
       </Show>
       <Show when={!props.current && props.gutter}>
-        <box flexShrink={0} marginRight={0}>
-          {props.gutter}
-        </box>
+        <box flexShrink={0}>{props.gutter}</box>
       </Show>
       <text flexGrow={1} fg={theme.text} overflow="hidden" wrapMode="none">
         {truncate(props.title, 61)}
         <Show when={props.description}>
-          <span style={{ fg: theme.textMuted }}> {props.description}</span>
+          <span style={{ fg: secondary() }}> {props.description}</span>
         </Show>
       </text>
       <Show when={props.footer}>
         <box flexShrink={0}>
-          <text fg={theme.textMuted}>{props.footer}</text>
+          <text fg={secondary()}>{props.footer}</text>
         </box>
       </Show>
     </>

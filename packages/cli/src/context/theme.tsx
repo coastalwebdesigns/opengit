@@ -41,6 +41,7 @@ import { useRenderer } from "@opentui/solid"
 import { createStore, produce } from "solid-js/store"
 import { Global } from "@global"
 import { Filesystem } from "@util/filesystem"
+import { contrast, luminance, mix, oklch, rgba, type Oklch } from "@util/color"
 
 type ThemeColors = {
   primary: RGBA
@@ -100,6 +101,91 @@ type ThemeColors = {
 export type Theme = ThemeColors & {
   _hasSelectedListItemText: boolean
   thinkingOpacity: number
+  /** Bar beside the active row of a list. */
+  selectionBar: RGBA
+  /** Background of the active row of a list. */
+  selectionBackground: RGBA
+  /** Secondary text (description, footer) on the active row of a list. */
+  selectionMuted: RGBA
+}
+
+// Step profiles from opencode's V1 theme migration (packages/theme/src/tui/v1-migrate-new-designs.ts).
+// `surface` is lightness above the page; `text` is where muted text sits between page (0) and text (1);
+// `lightness`/`chroma` place the anchor color's 200/600 steps; `readable` is the share of page contrast text keeps on 600.
+const profiles = {
+  dark: {
+    surface: { 900: 0, 700: 0.057, 600: 0.11 },
+    text: { 200: 0.719, 300: 0.538 },
+    lightness: { 200: -0.023, 600: 0.095 },
+    chroma: { 200: 0.24, 600: 0.2 },
+    readable: 0.7,
+  },
+  light: {
+    surface: { 900: 0, 700: -0.039, 600: -0.102 },
+    text: { 200: 0.688, 300: 0.484 },
+    lightness: { 200: 0.13, 600: 0.021 },
+    chroma: { 200: 0.12, 600: 0.17 },
+    readable: 0.78,
+  },
+}
+
+/**
+ * Derives list selection colors the way opencode does for V1 themes, but anchored on `secondary` where opencode
+ * uses `primary`: the bar is the color itself, the background is its hue at low chroma a fixed OKLCH step above
+ * the page, pulled back toward the page until text on it stays readable.
+ */
+function selection(theme: ThemeColors, mode: "dark" | "light") {
+  const profile = profiles[mode]
+  const opaque = (color: RGBA | undefined): color is RGBA => !!color && color.a > 0
+  const element = [theme.backgroundElement, theme.backgroundMenu].find(opaque)
+  const reference = (
+    [
+      [900, theme.background],
+      [700, theme.backgroundPanel],
+      [600, element],
+    ] as const
+  ).find((item) => opaque(item[1]))
+  // Fully transparent themes fall back to a black or white page.
+  const fallback = luminance(theme.text) > 0.5 ? RGBA.fromInts(0, 0, 0) : RGBA.fromInts(255, 255, 255)
+  const lightness = reference ? oklch(reference[1]!).l - profile.surface[reference[0]] : oklch(fallback).l
+  const page = {
+    ...oklch([theme.background, theme.backgroundPanel, element].find(opaque) ?? fallback),
+    l: lightness,
+  }
+  const ratio = contrast(theme.text, rgba(page))
+  const target = Math.max(ratio * profile.readable, Math.min(4.5, ratio * 0.95))
+  const passes = (color: Oklch, amount: number) => contrast(theme.text, rgba(mix(color, page, amount))) >= target
+  // Dims toward the page, stopping short of it so the selection stays visible in low-contrast themes.
+  const readable = (color: Oklch) => {
+    if (passes(color, 0)) return color
+    if (!passes(color, 0.6)) return mix(color, page, 0.6)
+    const amount = Array.from({ length: 12 }).reduce<[number, number]>(
+      ([low, high]) => (passes(color, (low + high) / 2) ? [low, (low + high) / 2] : [(low + high) / 2, high]),
+      [0, 0.6],
+    )[1]
+    return mix(color, page, amount)
+  }
+  const text = oklch(theme.text)
+  const muted = oklch(theme.textMuted)
+  const steps = { 200: mix(page, text, profile.text[200]).l, 300: mix(page, text, profile.text[300]).l }
+  // The theme's own muted text replaces whichever generated text step it is closest to.
+  const quiet = Math.abs(muted.l - steps[200]) <= Math.abs(muted.l - steps[300]) ? muted.l : steps[200]
+  const anchor = oklch(theme.secondary)
+  return {
+    selectionBar: theme.secondary,
+    selectionBackground: rgba(
+      readable({
+        l: lightness + profile.surface[600] + profile.lightness[600],
+        c: anchor.c * profile.chroma[600],
+        h: anchor.h,
+      }),
+      theme.secondary.a,
+    ),
+    selectionMuted: rgba(
+      { l: quiet + profile.lightness[200], c: anchor.c * profile.chroma[200], h: anchor.h },
+      theme.secondary.a,
+    ),
+  }
 }
 
 export function getNameStatusColor(theme: Theme, v: string | undefined) {
@@ -199,7 +285,7 @@ export const DEFAULT_THEMES: Record<string, ThemeJson> = {
 
 function resolveTheme(theme: ThemeJson, mode: "dark" | "light") {
   const defs = theme.defs ?? {}
-  function resolveColor(c: ColorValue): RGBA {
+  function resolveColor(c: ColorValue, variant = mode): RGBA {
     if (c instanceof RGBA) return c
     if (typeof c === "string") {
       if (c === "transparent" || c === "none") return RGBA.fromInts(0, 0, 0, 0)
@@ -207,9 +293,9 @@ function resolveTheme(theme: ThemeJson, mode: "dark" | "light") {
       if (c.startsWith("#")) return RGBA.fromHex(c)
 
       if (defs[c] != null) {
-        return resolveColor(defs[c])
+        return resolveColor(defs[c], variant)
       } else if (theme.theme[c as keyof ThemeColors] !== undefined) {
-        return resolveColor(theme.theme[c as keyof ThemeColors]!)
+        return resolveColor(theme.theme[c as keyof ThemeColors]!, variant)
       } else {
         throw new Error(`Color reference "${c}" not found in defs or theme`)
       }
@@ -217,7 +303,7 @@ function resolveTheme(theme: ThemeJson, mode: "dark" | "light") {
     if (typeof c === "number") {
       return ansiToRgba(c)
     }
-    return resolveColor(c[mode])
+    return resolveColor(c[variant], variant)
   }
 
   const resolved = Object.fromEntries(
@@ -248,8 +334,14 @@ function resolveTheme(theme: ThemeJson, mode: "dark" | "light") {
   // Handle thinkingOpacity - optional with default of 0.6
   const thinkingOpacity = theme.theme.thinkingOpacity ?? 0.6
 
+  // A theme whose page is the same in both modes only has one look, so its own colors decide light or dark.
+  const background = resolveColor(theme.theme.background, mode === "dark" ? "light" : "dark")
+  const shared = resolved.background!.a > 0 && resolved.background!.equals(background)
+  const detected = luminance(resolved.text!) > luminance(resolved.background!) ? "dark" : "light"
+
   return {
     ...resolved,
+    ...selection(resolved as ThemeColors, shared ? detected : mode),
     _hasSelectedListItemText: hasSelectedListItemText,
     thinkingOpacity,
   } as Theme

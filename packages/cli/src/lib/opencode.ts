@@ -29,6 +29,10 @@ export namespace Opencode {
     return models[Math.floor(Math.random() * models.length)]
   }
 
+  function missing(error: unknown) {
+    return error instanceof Error && ["ModelNotFoundError", "ProviderNotFoundError"].includes(error.name)
+  }
+
   export function message(error: unknown): string {
     if (NamedError.is(error, "opencode_unavailable") || NamedError.is(error, "opencode_error")) return error.message
     if (error instanceof Error && "reason" in error) {
@@ -145,16 +149,27 @@ export namespace Opencode {
         if (signal?.aborted) throw signal.reason
         const sdk = await client()
         const timeout = AbortSignal.timeout(60_000)
-        const result = await sdk.experimental.generate
-          .text(
+        const abort = signal ? AbortSignal.any([signal, timeout]) : timeout
+        const generate = () =>
+          sdk.experimental.generate.text(
             {
               prompt,
               model: { providerID: model.providerID, id: model.modelID },
             },
-            { signal: signal ? AbortSignal.any([signal, timeout]) : timeout },
+            { signal: abort },
           )
+        const result = await generate()
+          .catch(async (error: unknown) => {
+            if (!missing(error) || abort.aborted) throw error
+            // The service can list a lazily loaded provider (e.g. claude-agent) before generation
+            // resolves it, so the first request fails. Touch the catalog and retry once.
+            await sdk.model.list(undefined, { signal: abort }).catch(() => undefined)
+            await Bun.sleep(300)
+            return generate()
+          })
           .catch((error: unknown) => {
-            connection = undefined
+            // A missing model is not a connection problem; keep the client.
+            if (!missing(error)) connection = undefined
             if (signal?.aborted) throw signal.reason
             throw NamedError.create("opencode_error", {
               message: timeout.aborted ? "AI generation timed out. Try again." : message(error),

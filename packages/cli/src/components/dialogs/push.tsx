@@ -6,7 +6,7 @@ import { useWorkspace } from "@context/workspace"
 import { useKeybind } from "@context/keybind"
 import { useTheme } from "@context/theme"
 import { useToast } from "@context/toast"
-import { DialogBody, DialogFooter, useDialog } from "@ui/dialog"
+import { DIALOG_INSET, DialogBody, DialogFooter, useDialog } from "@ui/dialog"
 import { Selection } from "@ui/selection"
 
 const options = [
@@ -67,14 +67,14 @@ export default function PushDialog() {
   return (
     <DialogBody>
       <Header title="Push changes" />
-      <box paddingLeft={1} paddingRight={1} flexDirection="column">
+      <box flexDirection="column">
         <For each={options}>
           {(option, index) => {
             const active = () => selected() === index()
             return (
               <box
                 flexDirection="column"
-                onMouseOver={() => setSelected(index())}
+                onMouseMove={() => setSelected(index())}
                 onMouseUp={() => {
                   setSelected(index())
                   push()
@@ -129,7 +129,7 @@ function ForcePushDialog() {
   return (
     <DialogBody>
       <Header title="Force push?" />
-      <box paddingLeft={4} paddingRight={4} marginBottom={1} flexDirection="column" gap={1}>
+      <box paddingLeft={DIALOG_INSET} paddingRight={DIALOG_INSET} marginBottom={1} flexDirection="column" gap={1}>
         <text fg={theme.warning} attributes={TextAttributes.BOLD}>
           This can overwrite remote history.
         </text>
@@ -157,8 +157,8 @@ function PushErrorDialog(props: { message: string }) {
       <Header title="Push failed" />
       <scrollbox
         ref={(value) => (scroll = value)}
-        paddingLeft={4}
-        paddingRight={4}
+        paddingLeft={DIALOG_INSET}
+        paddingRight={DIALOG_INSET}
         maxHeight={12}
         scrollbarOptions={{ visible: true }}
       >
@@ -181,8 +181,8 @@ function Header(props: { title: string }) {
       flexDirection="row"
       alignItems="center"
       justifyContent="space-between"
-      paddingLeft={4}
-      paddingRight={4}
+      paddingLeft={DIALOG_INSET}
+      paddingRight={DIALOG_INSET}
       marginBottom={1}
     >
       <text fg={theme.text} attributes={TextAttributes.BOLD}>

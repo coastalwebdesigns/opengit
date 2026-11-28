@@ -9,7 +9,7 @@ import { useWorkspace } from "@context/workspace"
 import { Opencode } from "@lib/opencode"
 import { Git } from "@lib/git"
 import { useToast } from "@context/toast"
-import { DialogBody, DialogFooter } from "@ui/dialog"
+import { DIALOG_INSET, DialogBody, DialogFooter } from "@ui/dialog"
 
 interface CommitDialogProps {
   onConfirm: () => void
@@ -134,8 +134,8 @@ export default function CommitDialog({ onConfirm }: CommitDialogProps) {
         alignItems="center"
         justifyContent="space-between"
         gap={1}
-        paddingLeft={4}
-        paddingRight={4}
+        paddingLeft={DIALOG_INSET}
+        paddingRight={DIALOG_INSET}
         marginBottom={1}
       >
         <text fg={theme.text} attributes={TextAttributes.BOLD}>
@@ -143,7 +143,7 @@ export default function CommitDialog({ onConfirm }: CommitDialogProps) {
         </text>
         <text fg={theme.textMuted}>esc</text>
       </box>
-      <box paddingLeft={4} paddingRight={4} marginBottom={1} flexDirection="column" gap={1}>
+      <box paddingLeft={DIALOG_INSET} paddingRight={DIALOG_INSET} marginBottom={1} flexDirection="column" gap={1}>
         <Show when={files().length === 0}>
           <text fg={theme.textMuted}>No files to be committed</text>
         </Show>

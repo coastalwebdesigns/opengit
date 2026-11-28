@@ -3,7 +3,7 @@ import { TextAttributes } from "@opentui/core"
 import { useKeyboard } from "@opentui/solid"
 import { useWorkspace } from "@context/workspace"
 import { type File } from "@lib/git"
-import { DialogBody, DialogFooter } from "@ui/dialog"
+import { DIALOG_INSET, DialogBody, DialogFooter } from "@ui/dialog"
 
 interface DiscardDialogProps {
   file?: File
@@ -36,8 +36,8 @@ export default function DiscardDialog({ file, all, onConfirm }: DiscardDialogPro
         alignItems="center"
         justifyContent="space-between"
         gap={1}
-        paddingLeft={4}
-        paddingRight={4}
+        paddingLeft={DIALOG_INSET}
+        paddingRight={DIALOG_INSET}
         marginBottom={1}
       >
         <text fg={theme.text} attributes={TextAttributes.BOLD}>
@@ -45,7 +45,7 @@ export default function DiscardDialog({ file, all, onConfirm }: DiscardDialogPro
         </text>
         <text fg={theme.textMuted}>esc</text>
       </box>
-      <box paddingLeft={4} paddingRight={4} marginBottom={1} flexDirection="column" gap={1}>
+      <box paddingLeft={DIALOG_INSET} paddingRight={DIALOG_INSET} marginBottom={1} flexDirection="column" gap={1}>
         <text fg={theme.textMuted}>
           {all ? "Discard all unstaged changes and untracked files?" : "Are you sure you want to discard changes to:"}
         </text>

@@ -4,6 +4,9 @@ import { useTheme } from "@context/theme"
 import { Renderable, RGBA } from "@opentui/core"
 import { createStore } from "solid-js/store"
 
+/** Side padding of dialog content. List rows reach the dialog edge; their first cell holds the selection bar. */
+export const DIALOG_INSET = 4
+
 export function DialogBody(props: ParentProps) {
   const theme = useTheme().theme
   return (
@@ -20,8 +23,8 @@ export function DialogFooter(props: ParentProps) {
       width="100%"
       paddingTop={1}
       paddingBottom={1}
-      paddingLeft={4}
-      paddingRight={4}
+      paddingLeft={DIALOG_INSET}
+      paddingRight={DIALOG_INSET}
       flexDirection="row"
       justifyContent="flex-end"
       alignItems="center"

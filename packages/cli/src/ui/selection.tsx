@@ -1,31 +1,29 @@
 import { RGBA } from "@opentui/core"
 import type { ParentProps } from "solid-js"
-import { tint, useTheme } from "@context/theme"
-import { SplitBorder } from "@util/border"
+import { useTheme } from "@context/theme"
+import { DIALOG_INSET } from "./dialog"
 
+/**
+ * A list row: a 1-cell gutter that shows the selection bar, then the content on the selection background.
+ * The default padding puts content at DIALOG_INSET from the edge. A custom `background` colors the bar too.
+ */
 export function Selection(
-  props: ParentProps<{ active: boolean; background?: RGBA; inset?: number; paddingRight?: number }>,
+  props: ParentProps<{ active: boolean; background?: RGBA; paddingLeft?: number; paddingRight?: number }>,
 ) {
   const theme = useTheme().theme
   return (
-    <box
-      width="100%"
-      minWidth={0}
-      border={["left"]}
-      customBorderChars={{ ...SplitBorder.customBorderChars, vertical: "│" }}
-      borderColor={props.active ? theme.secondary : RGBA.fromInts(0, 0, 0, 0)}
-    >
+    <box flexDirection="row" width="100%" minWidth={0}>
+      <text width={1} flexShrink={0} fg={props.background ?? theme.selectionBar}>
+        {props.active ? "┃" : " "}
+      </text>
       <box
         flexDirection="row"
+        flexGrow={1}
         minWidth={0}
-        paddingLeft={props.inset ?? 2}
-        paddingRight={props.paddingRight ?? 3}
+        paddingLeft={props.paddingLeft ?? DIALOG_INSET - 1}
+        paddingRight={props.paddingRight ?? DIALOG_INSET}
         gap={1}
-        backgroundColor={
-          props.active
-            ? (props.background ?? tint(theme.backgroundPanel, theme.secondary, 0.25))
-            : RGBA.fromInts(0, 0, 0, 0)
-        }
+        backgroundColor={props.active ? (props.background ?? theme.selectionBackground) : RGBA.fromInts(0, 0, 0, 0)}
       >
         {props.children}
       </box>
