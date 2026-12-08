@@ -64,7 +64,6 @@ function App() {
 
   function exit() {
     Opencode.closeClient()
-    renderer.setTerminalTitle("")
     renderer.destroy()
     process.exit(0)
   }
@@ -108,6 +107,9 @@ function App() {
   )
 
   onMount(() => {
+    renderer.setTerminalTitle("OpenGit")
+    // Fires on every exit path (including exitOnCtrlC) before the native renderer is torn down.
+    renderer.once("destroy", () => renderer.setTerminalTitle(""))
     void app.refreshAi()
   })
 
