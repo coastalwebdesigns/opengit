@@ -45,7 +45,6 @@ import { contrast, luminance, mix, oklch, rgba, type Oklch } from "@util/color"
 
 type ThemeColors = {
   primary: RGBA
-  secondary: RGBA
   accent: RGBA
   error: RGBA
   warning: RGBA
@@ -130,9 +129,9 @@ const profiles = {
 }
 
 /**
- * Derives list selection colors the way opencode does for V1 themes, but anchored on `secondary` where opencode
- * uses `primary`: the bar is the color itself, the background is its hue at low chroma a fixed OKLCH step above
- * the page, pulled back toward the page until text on it stays readable.
+ * Derives list selection colors from `primary` the way opencode does for V1 themes: the bar is the color itself,
+ * the background is its hue at low chroma a fixed OKLCH step above the page, pulled back toward the page until
+ * text on it stays readable.
  */
 function selection(theme: ThemeColors, mode: "dark" | "light") {
   const profile = profiles[mode]
@@ -170,20 +169,20 @@ function selection(theme: ThemeColors, mode: "dark" | "light") {
   const steps = { 200: mix(page, text, profile.text[200]).l, 300: mix(page, text, profile.text[300]).l }
   // The theme's own muted text replaces whichever generated text step it is closest to.
   const quiet = Math.abs(muted.l - steps[200]) <= Math.abs(muted.l - steps[300]) ? muted.l : steps[200]
-  const anchor = oklch(theme.secondary)
+  const anchor = oklch(theme.primary)
   return {
-    selectionBar: theme.secondary,
+    selectionBar: theme.primary,
     selectionBackground: rgba(
       readable({
         l: lightness + profile.surface[600] + profile.lightness[600],
         c: anchor.c * profile.chroma[600],
         h: anchor.h,
       }),
-      theme.secondary.a,
+      theme.primary.a,
     ),
     selectionMuted: rgba(
       { l: quiet + profile.lightness[200], c: anchor.c * profile.chroma[200], h: anchor.h },
-      theme.secondary.a,
+      theme.primary.a,
     ),
   }
 }
@@ -585,7 +584,6 @@ function generateSystem(colors: TerminalColors, mode: "dark" | "light"): ThemeJs
     theme: {
       // Primary colors using ANSI
       primary: ansiColors.cyan,
-      secondary: ansiColors.magenta,
       accent: ansiColors.cyan,
 
       // Status colors using ANSI
@@ -791,7 +789,7 @@ function getSyntaxRules(theme: Theme) {
     {
       scope: ["extmark.agent"],
       style: {
-        foreground: theme.secondary,
+        foreground: theme.accent,
         bold: true,
       },
     },

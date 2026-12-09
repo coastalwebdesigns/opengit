@@ -38,8 +38,8 @@ export default function Diff() {
     if (c.added === 0 && c.removed === 0) return undefined
     return (
       <box flexDirection="row" gap={1} paddingRight={1}>
-        {c.added > 0 && <text fg={dimmed() ? theme.textMuted : theme.success}>+{c.added}</text>}
-        {c.removed > 0 && <text fg={dimmed() ? theme.textMuted : theme.error}>-{c.removed}</text>}
+        {c.added > 0 && <text fg={dimmed() ? theme.textMuted : theme.diffAdded}>+{c.added}</text>}
+        {c.removed > 0 && <text fg={dimmed() ? theme.textMuted : theme.diffRemoved}>-{c.removed}</text>}
       </box>
     )
   })
@@ -66,15 +66,15 @@ export default function Diff() {
                   showLineNumbers={true}
                   width="100%"
                   fg={dimmed() ? theme.textMuted : theme.text}
-                  addedBg={dimmed() ? theme.backgroundElement : "#1F3025"}
-                  removedBg={dimmed() ? theme.backgroundElement : "#372526"}
+                  addedBg={dimmed() ? theme.backgroundElement : theme.diffAddedBg}
+                  removedBg={dimmed() ? theme.backgroundElement : theme.diffRemovedBg}
                   contextBg={theme.background}
-                  addedSignColor={dimmed() ? theme.textMuted : "#88d39b"}
-                  removedSignColor={dimmed() ? theme.textMuted : "#f0a0a0"}
+                  addedSignColor={dimmed() ? theme.textMuted : theme.diffHighlightAdded}
+                  removedSignColor={dimmed() ? theme.textMuted : theme.diffHighlightRemoved}
                   lineNumberFg={theme.diffLineNumber}
                   lineNumberBg={theme.background}
-                  addedLineNumberBg={dimmed() ? theme.backgroundElement : "#1F3025"}
-                  removedLineNumberBg={dimmed() ? theme.backgroundElement : "#372526"}
+                  addedLineNumberBg={dimmed() ? theme.backgroundElement : theme.diffAddedLineNumberBg}
+                  removedLineNumberBg={dimmed() ? theme.backgroundElement : theme.diffRemovedLineNumberBg}
                 />
               </scrollbox>
               <KeybindHelper label="View File" key="trigger_diff" />

@@ -165,12 +165,12 @@ function App() {
           >
             <box flexDirection="row" gap={1}>
               <Show when={changes().added > 0}>
-                <text fg={theme.theme.success} wrapMode="none">
+                <text fg={theme.theme.diffAdded} wrapMode="none">
                   +{changes().added}
                 </text>
               </Show>
               <Show when={changes().removed > 0}>
-                <text fg={theme.theme.error} wrapMode="none">
+                <text fg={theme.theme.diffRemoved} wrapMode="none">
                   -{changes().removed}
                 </text>
               </Show>
