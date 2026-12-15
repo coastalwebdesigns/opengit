@@ -46,6 +46,13 @@ export namespace Opencode {
     ) {
       return "Model unavailable. Choose another model in Settings."
     }
+    if (
+      error instanceof Error &&
+      error.name === "InvalidRequestError" &&
+      /too long|context|token/i.test(error.message)
+    ) {
+      return "Changes are too large for this model. Try a larger model or smaller commits."
+    }
     if (error instanceof Error && error.name === "UnauthorizedError") {
       return "OpenCode authentication failed. Reopen OpenCode."
     }
