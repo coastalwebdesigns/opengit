@@ -90,3 +90,46 @@ describe("Git.push", () => {
     expect(rejected.message).toContain("second failure")
   })
 })
+
+describe("commit message context", () => {
+  const cwd = process.cwd()
+  let dir = ""
+
+  beforeAll(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), "opengit-context-"))
+    await $`git init -b main ${dir}`.quiet()
+    await $`git -C ${dir} config user.name "OpenGit Test"`.quiet()
+    await $`git -C ${dir} config user.email "opengit@example.com"`.quiet()
+    process.chdir(dir)
+  })
+
+  afterAll(async () => {
+    process.chdir(cwd)
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  test("lists existing scopes by use and ignores other subjects", async () => {
+    expect(await Git.getScopes()).toEqual([])
+
+    const subjects = [
+      "fix(diff): keep scroll position after staging",
+      "feat(theme)!: rename the accent color",
+      "feat(theme): add a light palette",
+      "fix: handle (parens): in the summary",
+      "Update the readme (again)",
+    ]
+    for (const subject of subjects) await $`git commit --allow-empty -m ${subject}`.quiet()
+    expect(await Git.getScopes()).toEqual(["theme", "diff"])
+  })
+
+  test("returns a plain staged diff despite custom git diff settings", async () => {
+    await $`git config color.ui always`.quiet()
+    await $`git config diff.external "echo external"`.quiet()
+    await Bun.write(path.join(dir, "file.txt"), "staged\n")
+    await $`git add file.txt`.quiet()
+
+    const diff = await Git.getDiffStaged()
+    expect(diff).toStartWith("diff --git a/file.txt b/file.txt")
+    expect(diff).toContain("\n+staged")
+  })
+})

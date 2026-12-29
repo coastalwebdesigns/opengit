@@ -130,8 +130,23 @@ export namespace Git {
 
   export async function getDiffStaged() {
     const root = await getGitRoot()
-    const res = await $`git -C ${root} diff --staged`.quiet().nothrow()
+    const res = await $`git -C ${root} diff --staged --no-ext-diff --no-color`.quiet().nothrow()
     return res.stdout.toString().trim()
+  }
+
+  /** Conventional commit scopes from recent history, most used first. Empty when there are none or no commits. */
+  export async function getScopes() {
+    const root = await getGitRoot()
+    const log = await $`git -C ${root} log -300 --no-merges --no-color --format=%s`.quiet().nothrow().text()
+    const counts = new Map<string, number>()
+    for (const line of log.split("\n")) {
+      const scope = /^[a-z]+\(([^)]+)\)!?:/.exec(line)?.[1]
+      if (scope) counts.set(scope, (counts.get(scope) ?? 0) + 1)
+    }
+    return [...counts]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 20)
+      .map(([scope]) => scope)
   }
 
   export async function unstageAllFiles() {

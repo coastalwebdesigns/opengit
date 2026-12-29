@@ -15,14 +15,29 @@ interface CommitDialogProps {
   onConfirm: () => void
 }
 
-const PROMPT = `
-Generate a conventional commit message for the staged changes.
-- Use format: <type>: <description>
-- Types: feat, fix, docs, refactor, test, chore
-- Keep it under 50 characters
-- No scope parentheses
-- Return only the message, nothing else
-`
+const PROMPT = `Write the commit message for the staged diff as one line: type(scope): summary
+
+First work out what someone using this software, or calling this code, would notice: what was wrong or missing before, and what happens now. Test names and comments in the diff often say it outright. The summary states that, not how the code was edited.
+
+Summary
+- Start with an imperative verb, then the specific behavior, then the condition it applies under if there is one (when, while, after, on).
+- Name the real thing: the setting, command, screen, platform or error, in the words the product uses. Someone who has never read this code must understand it, so leave out internal names unless callers use them.
+- If the summary would fit a different diff equally well, it is too vague. "improve error handling", "update config" and "handle edge cases" always are.
+- When there are several changes, describe the one that matters most. Leave out supporting tests, docs and renames.
+- State only what the diff shows. Do not guess at motives or results.
+- Aim for under 72 characters. Go up to 90 only to keep a detail that makes it specific.
+
+Type
+- fix: existing behavior was wrong. feat: something new is possible. refactor: behavior is unchanged. Also perf, docs, test, build, ci, chore.
+
+Scope
+- One lowercase word for the area that changed. Use one of the existing scopes when any fits. Otherwise name the feature or screen, not a package that holds most of the code, such as cli, app or src.
+
+Examples
+- vague: fix: handle session move
+  good: fix(core): keep session automations in sync when a session moves
+- vague: feat: update timeout logic
+  good: feat(core): cap execute foreground timeout at 10 minutes`
 
 export default function CommitDialog({ onConfirm }: CommitDialogProps) {
   const app = useApplication()
@@ -67,10 +82,16 @@ export default function CommitDialog({ onConfirm }: CommitDialogProps) {
     }
 
     try {
-      const diff = await Git.getDiffStaged()
+      const [diff, scopes] = await Promise.all([Git.getDiffStaged(), Git.getScopes()])
       if (disposed) return
 
-      const res = await Opencode.prompt(PROMPT.concat("\n\n").concat(diff), model, controller.signal)
+      const prompt = [
+        PROMPT,
+        ...(scopes.length > 0 ? [`Existing scopes: ${scopes.join(", ")}`] : []),
+        `<diff>\n${diff}\n</diff>`,
+        "Reply with the commit message line only.",
+      ].join("\n\n")
+      const res = await Opencode.prompt(prompt, model, controller.signal)
       if (disposed) return
 
       const message = res.trim().split("\n")[0]
